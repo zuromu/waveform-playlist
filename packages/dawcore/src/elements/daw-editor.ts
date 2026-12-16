@@ -187,6 +187,7 @@ import { ScrollSyncController } from '../controllers/scroll-sync-controller';
 import { TimelineFocusController } from '../controllers/timeline-focus-controller';
 import { PlaybackAnimationController } from '../controllers/playback-animation-controller';
 import { installCommand } from '../utils/install-command';
+import { nearestEditorOf } from '../utils/host-editor';
 import { warnOnce } from '../utils/transport-capability';
 import { assignEditorSlots, hasControlsContent } from '../interactions/controls-rows';
 import type { TrackControlHost, TrackControlState } from '../interactions/track-control-host';
@@ -1126,6 +1127,9 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
     }
     let unregistered = 0;
     for (const el of this.querySelectorAll('daw-track')) {
+      // A track inside a nested <daw-editor> waits on that editor, not on
+      // this one (#1226).
+      if (nearestEditorOf(el) !== this) continue;
       const trackId = (el as Partial<DawTrackElement>).trackId;
       if (typeof trackId === 'string' && this._trackElements.get(trackId) !== el) unregistered++;
     }
@@ -2606,7 +2610,14 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
       for (const [trackId, trackEl] of removedTracks) {
         // Added and removed in one batch is a move only if the element is
         // still in the editor: one moved and then removed has left (#991).
-        if (addedTrackIds.has(trackId) && trackEl.isConnected && this.contains(trackEl)) {
+        // One moved into a nested <daw-editor> has left this editor too
+        // (#1226): the nested one takes it.
+        if (
+          addedTrackIds.has(trackId) &&
+          trackEl.isConnected &&
+          this.contains(trackEl) &&
+          nearestEditorOf(trackEl) === this
+        ) {
           movedTrackIds.add(trackId); // move, not removal
           // A removeTrack() mark the page undid by putting it back: read and gone.
           this._editRemovals.delete(trackEl);
@@ -2930,6 +2941,7 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
       );
       return;
     }
+    if (this._refuseNested(e.detail.element)) return;
     this._annotations.handleTrackConnected(e.detail.element as DawAnnotationTrackElement);
   };
   private _onAnnotationSelect = (e: CustomEvent<{ annotation: { start: number } | null }>) => {
@@ -2960,8 +2972,27 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
       );
       return;
     }
+    if (this._refuseNested(trackEl)) return;
     this._registerTrackElement(trackId, trackEl as DawTrackElement);
   };
+  /**
+   * A nested `<daw-editor>` is not allowed (#1226): the outer editor refuses
+   * what is inside it, the way it refuses a `<daw-track>` outside its light
+   * DOM (#991). The nested editor keeps its own subtree, so the elements in it
+   * are registered by it alone, not twice. One warning per nested editor,
+   * also when several tracks, clips or annotation tracks are refused.
+   * Returns true when `el` is inside a nested editor.
+   */
+  private _refuseNested(el: Element): boolean {
+    const owner = nearestEditorOf(el);
+    if (!owner || owner === this) return false;
+    warnOnce(
+      owner,
+      '[dawcore] daw-editor: a <daw-editor> cannot be nested inside another <daw-editor>; ' +
+        "the nested editor's content is ignored by the outer one"
+    );
+    return true;
+  }
   /**
    * The data children already inside the editor when it connects (#981).
    * An editor defined after its children connected missed their connected
@@ -2972,12 +3003,14 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
    */
   private _registerPresentChildren(): void {
     for (const el of this.querySelectorAll('daw-track')) {
+      if (this._refuseNested(el)) continue;
       const trackId = (el as Partial<DawTrackElement>).trackId;
       if (typeof trackId === 'string') this._registerTrackElement(trackId, el as DawTrackElement);
     }
     const annotationTrack = customElements.get('daw-annotation-track');
     if (!annotationTrack) return;
     for (const el of this.querySelectorAll('daw-annotation-track')) {
+      if (this._refuseNested(el)) continue;
       if (el instanceof annotationTrack)
         this._annotations.handleTrackConnected(el as DawAnnotationTrackElement);
     }
@@ -3270,6 +3303,8 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
     const detail = e.detail as { clipId: string; element: DawClipElement };
     const clipEl = detail.element;
     if (!(clipEl instanceof HTMLElement)) return;
+    // A clip inside a nested <daw-editor> is that editor's (#1226).
+    if (this._refuseNested(clipEl)) return;
     const trackEl = clipEl.closest('daw-track') as DawTrackElement | null;
     if (!trackEl) return;
     const trackId = trackEl.trackId;

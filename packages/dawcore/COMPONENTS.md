@@ -101,6 +101,8 @@ A number attribute that is invalid draws its default or is ignored: see [Number 
 
 **Children and slots.** The editor assigns its children to its slots itself (manual slot assignment, redone after each render): a `<daw-track>` with a custom controls row is drawn in that row, a `<daw-track>` with `slot="controls"` content and no custom row is assigned to the editor's hidden slot and not drawn, and every other element and text child goes to the slot below the rows (where content other than a `<daw-track>` is drawn, as before). A `slot` attribute on a direct child of the editor is ignored: such a child is drawn below the rows like any other (before, it was not drawn). Comments are skipped.
 
+**A `<daw-editor>` inside another `<daw-editor>` is not allowed** (#1226). The outer editor refuses what is inside the nested one, the way it refuses a `<daw-track>` outside its light DOM (#991): the `<daw-track>`, `<daw-clip>` and `<daw-annotation-track>` elements in it belong to the nested editor alone (registered once, not twice), and the outer one warns once per nested editor. The nested editor works as the editor of its own subtree; a track moved into it leaves the outer one, and one moved out enters it.
+
 **What the column does to custom content.** A custom row sits in the controls column, which:
 
 - takes the wheel: a wheel over the column scrolls the editor, and its default is prevented when the editor scrolled, so a scrollable area in a row is not scrolled by the wheel while the editor can scroll;

@@ -16,6 +16,26 @@ export function hostEditorOf<T extends object>(el: Element, method: keyof T & st
   return editor && typeof editor[method] === 'function' ? (editor as unknown as T) : null;
 }
 
+/**
+ * The nearest `<daw-editor>` above `el`, crossing shadow roots as the nested
+ * control search does, or null when none is. `el` itself is not read: the
+ * place of a `<daw-editor>` is decided by the editors above it (#1226).
+ */
+export function nearestEditorOf(el: Element): Element | null {
+  let node: Node | null = el.parentNode;
+  while (node) {
+    if (node instanceof ShadowRoot) {
+      node = node.host;
+    } else if (node instanceof Element) {
+      if (node.localName === 'daw-editor') return node;
+      node = node.parentNode;
+    } else {
+      node = node.parentNode;
+    }
+  }
+  return null;
+}
+
 /** True when `el` is inside a `<daw-editor>` that is not defined yet. */
 export function editorNotDefinedYet(el: Element): boolean {
   return el.closest('daw-editor') !== null && customElements.get('daw-editor') === undefined;

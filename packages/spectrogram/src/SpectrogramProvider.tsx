@@ -405,6 +405,8 @@ export const SpectrogramProvider: React.FC<SpectrogramProviderProps> = ({
         offsetSamples: item.offsetSamples,
         durationSamples: item.durationSamples,
         samplesPerPixel,
+        viewSampleRate,
+        sourceSampleRate: item.sampleRate,
       });
 
       const { cacheKey } = await api.computeFFT(

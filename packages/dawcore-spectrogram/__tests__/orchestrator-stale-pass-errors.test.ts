@@ -16,6 +16,7 @@ const viewport = {
   bufferStartPx: 0,
   bufferEndPx: 1000,
   samplesPerPixel: 1024,
+  sampleRate: 48000,
 };
 
 function setup() {

@@ -157,7 +157,12 @@ export interface ChunkSampleRangeParams {
   fftSize: number;
   offsetSamples: number;
   durationSamples: number;
+  /** Samples per pixel on the timeline, at `viewSampleRate`. */
   samplesPerPixel: number;
+  /** Sample rate of the timeline (the editor's/AudioContext's rate). */
+  viewSampleRate: number;
+  /** Sample rate of `offsetSamples`/`durationSamples` (the clip buffer's rate). */
+  sourceSampleRate: number;
 }
 
 /**
@@ -172,6 +177,8 @@ export function computeChunkSampleRange({
   offsetSamples,
   durationSamples,
   samplesPerPixel,
+  viewSampleRate,
+  sourceSampleRate,
 }: ChunkSampleRangeParams): { paddedStart: number; paddedEnd: number } {
   return computePaddedFftRange({
     chunks: indices.map((i) => ({
@@ -182,6 +189,8 @@ export function computeChunkSampleRange({
     offsetSamples,
     durationSamples,
     samplesPerPixel,
+    viewSampleRate,
+    sourceSampleRate,
   });
 }
 

@@ -52,6 +52,8 @@ export interface CanvasRegistration {
 
 export interface ViewportState extends ViewportBounds {
   readonly samplesPerPixel: number;
+  /** Sample rate `samplesPerPixel` is measured at (the editor's/engine's rate). */
+  readonly sampleRate: number;
 }
 
 interface ClipEntry {
@@ -216,6 +218,7 @@ export class SpectrogramOrchestrator extends EventTarget {
       !Number.isFinite(state.bufferStartPx) ||
       !Number.isFinite(state.bufferEndPx) ||
       !isPositiveFinite(state.samplesPerPixel) ||
+      !isPositiveFinite(state.sampleRate) ||
       state.visibleStartPx > state.visibleEndPx ||
       state.bufferStartPx > state.bufferEndPx
     ) {
@@ -469,6 +472,8 @@ export class SpectrogramOrchestrator extends EventTarget {
       offsetSamples: clip.offsetSamples,
       durationSamples: clip.durationSamples,
       samplesPerPixel: viewport.samplesPerPixel,
+      viewSampleRate: viewport.sampleRate,
+      sourceSampleRate: clip.sampleRate,
     });
 
     const { cacheKey } = await this.pool.computeFFT(
@@ -550,7 +555,8 @@ function viewportsEqual(a: ViewportState, b: ViewportState): boolean {
     a.visibleEndPx === b.visibleEndPx &&
     a.bufferStartPx === b.bufferStartPx &&
     a.bufferEndPx === b.bufferEndPx &&
-    a.samplesPerPixel === b.samplesPerPixel
+    a.samplesPerPixel === b.samplesPerPixel &&
+    a.sampleRate === b.sampleRate
   );
 }
 
@@ -562,6 +568,7 @@ const _VIEWPORT_STATE_FIELDS_COVERED_BY_EQUAL = {
   bufferStartPx: true,
   bufferEndPx: true,
   samplesPerPixel: true,
+  sampleRate: true,
 } satisfies Record<keyof ViewportState, true>;
 // Mark as used so noUnusedLocals doesn't complain
 void _VIEWPORT_STATE_FIELDS_COVERED_BY_EQUAL;

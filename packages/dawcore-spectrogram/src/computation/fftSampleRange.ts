@@ -22,7 +22,15 @@ export interface PaddedFftRangeParams {
   offsetSamples: number;
   /** The clip's duration (samples). */
   durationSamples: number;
+  /** Samples per pixel on the timeline, at `viewSampleRate`. */
   samplesPerPixel: number;
+  /** Sample rate of the timeline the chunks are laid out on (the editor's/engine's rate). */
+  viewSampleRate: number;
+  /**
+   * Sample rate of `offsetSamples`, `durationSamples` and the audio the FFT
+   * reads (the clip's AudioBuffer rate).
+   */
+  sourceSampleRate: number;
 }
 
 export function computePaddedFftRange({
@@ -31,6 +39,8 @@ export function computePaddedFftRange({
   offsetSamples,
   durationSamples,
   samplesPerPixel,
+  viewSampleRate,
+  sourceSampleRate,
 }: PaddedFftRangeParams): { paddedStart: number; paddedEnd: number } {
   // Clip-relative pixels: chunk k starts at clip pixel k * MAX_CANVAS_WIDTH by the
   // chunked-canvas layout contract. `endPx` uses each chunk's own right edge so a
@@ -38,10 +48,16 @@ export function computePaddedFftRange({
   const startPx = Math.min(...chunks.map((c) => c.chunkIndex * MAX_CANVAS_WIDTH));
   const endPx = Math.max(...chunks.map((c) => c.chunkIndex * MAX_CANVAS_WIDTH + c.widthPx));
 
-  const startSample = offsetSamples + Math.floor(startPx * samplesPerPixel);
+  // A pixel step is measured on the timeline (view rate), but the range
+  // indexes the clip's own buffer: convert it to source samples before adding
+  // it to the buffer-rate offset. Without this a 44.1 kHz file on a 48 kHz
+  // context reads about 9% too far into the buffer.
+  const sourceSamplesPerPixel = samplesPerPixel * (sourceSampleRate / viewSampleRate);
+
+  const startSample = offsetSamples + Math.floor(startPx * sourceSamplesPerPixel);
   const endSample = Math.min(
     offsetSamples + durationSamples,
-    offsetSamples + Math.ceil(endPx * samplesPerPixel)
+    offsetSamples + Math.ceil(endPx * sourceSamplesPerPixel)
   );
 
   const paddedStart = Math.max(offsetSamples, startSample - fftSize);

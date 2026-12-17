@@ -135,6 +135,7 @@ function addClips(o: SpectrogramOrchestrator, clips: ClipSpec[]): Map<string, Ca
     bufferStartPx: 0,
     bufferEndPx: 1000,
     samplesPerPixel: SAMPLES_PER_PIXEL,
+    sampleRate: SAMPLE_RATE,
   });
   return captured;
 }

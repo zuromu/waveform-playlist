@@ -109,6 +109,8 @@ describe('computeChunkSampleRange', () => {
       offsetSamples: 0,
       durationSamples: 1_000_000,
       samplesPerPixel: 256,
+      viewSampleRate: 48_000,
+      sourceSampleRate: 48_000,
     });
     // startPx=0 → rangeStart 0 → padded max(0, -2048) = 0
     // endPx=2000 → rangeEnd ceil(2000*256)=512000 → padded +2048 = 514048
@@ -124,6 +126,8 @@ describe('computeChunkSampleRange', () => {
       offsetSamples: 10_000,
       durationSamples: 50_000, // clip ends at sample 60_000
       samplesPerPixel: 10,
+      viewSampleRate: 48_000,
+      sourceSampleRate: 48_000,
     });
     // startPx=5000 → rangeStart 10000 + 50000 = 60000 (== clip end)
     // rangeEnd clamps to 60000; paddedStart = 60000-1024 = 58976; paddedEnd clamps to 60000

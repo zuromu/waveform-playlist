@@ -11,6 +11,7 @@ const viewport = {
   bufferStartPx: 0,
   bufferEndPx: 2000,
   samplesPerPixel: 10,
+  sampleRate: 48000,
 };
 
 function registerClipAndCanvas(orch: SpectrogramOrchestrator, chunkIndex = 0): void {

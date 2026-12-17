@@ -150,6 +150,7 @@ describe('SpectrogramOrchestrator — canvas registration', () => {
       bufferStartPx: 0,
       bufferEndPx: 100,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     orch.setViewport({
       visibleStartPx: 100,
@@ -157,6 +158,7 @@ describe('SpectrogramOrchestrator — canvas registration', () => {
       bufferStartPx: 50,
       bufferEndPx: 250,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     expect(mockPool.abortGeneration).toHaveBeenCalled();
   });
@@ -168,6 +170,7 @@ describe('SpectrogramOrchestrator — canvas registration', () => {
       bufferStartPx: 0,
       bufferEndPx: 100,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     };
     orch.setViewport(state);
     mockPool.abortGeneration.mockClear();
@@ -248,6 +251,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 10));
     expect(mockPool.renderChunks).toHaveBeenCalled();
@@ -266,6 +270,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(readyEvents).toContain('t1');
@@ -282,6 +287,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(count).toBe(1);
@@ -298,6 +304,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(count).toBe(1);
@@ -329,6 +336,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(count).toBe(1);
@@ -338,6 +346,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 500,
       bufferEndPx: 2000,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(count).toBe(2);
@@ -355,6 +364,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     };
     orch.setViewport(viewport);
     await new Promise((r) => setTimeout(r, 20));
@@ -383,6 +393,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
     expect(readyEvents).toEqual(['t1']);
@@ -409,6 +420,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     // Let microtask queue flush so runRender starts and awaits computeFFT
     await Promise.resolve();
@@ -436,6 +448,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 2000,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 30));
 
@@ -478,6 +491,7 @@ describe('SpectrogramOrchestrator — tier-aware render', () => {
       bufferStartPx: 0,
       bufferEndPx: 1500,
       samplesPerPixel: 1024,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 20));
 

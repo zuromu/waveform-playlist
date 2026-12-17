@@ -14,6 +14,7 @@ const wideViewport = {
   bufferStartPx: 0,
   bufferEndPx: 10000,
   samplesPerPixel: 1024,
+  sampleRate: 48000,
 };
 
 describe('SpectrogramOrchestrator — render groups never mix channels or clips (#553)', () => {

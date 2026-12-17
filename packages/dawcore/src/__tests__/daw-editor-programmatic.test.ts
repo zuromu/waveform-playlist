@@ -1448,7 +1448,7 @@ describe('audit wave 6 — lifecycle & rendering state', () => {
   it('clears the spectrogram viewport cache when the controller is disposed', () => {
     const editor = setupEditor();
     editor._spectrogramController = { dispose: vi.fn() };
-    editor._lastSpectrogramViewport = { vs: 0, ve: 500, spp: 1024 };
+    editor._lastSpectrogramViewport = { vs: 0, ve: 500, spp: 1024, sr: 48_000 };
 
     editor._disposeSpectrogramControllerIfEmpty(); // no spectrogram tracks → disposes
 

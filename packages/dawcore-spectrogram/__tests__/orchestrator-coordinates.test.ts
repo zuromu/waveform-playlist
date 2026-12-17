@@ -54,6 +54,7 @@ describe('SpectrogramOrchestrator — clip-relative sample ranges (#554)', () =>
       bufferStartPx: 5000,
       bufferEndPx: 7000,
       samplesPerPixel: 10,
+      sampleRate: 48000,
     });
     await new Promise((r) => setTimeout(r, 10));
 

@@ -14,6 +14,7 @@ const viewportA = {
   bufferStartPx: 0,
   bufferEndPx: 1000,
   samplesPerPixel: 1024,
+  sampleRate: 48000,
 };
 const viewportB = { ...viewportA, visibleStartPx: 100, visibleEndPx: 600 };
 

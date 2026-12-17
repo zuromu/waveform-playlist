@@ -235,7 +235,7 @@ describe('focus rings and theme colours', () => {
   it("the clip header's hover mixes the theme colour at 87 %", () => {
     renderControls();
     expect(css()).toContain(
-      `color-mix(in srgb, ${defaultTheme.clipHeaderBackgroundColor} 87%, transparent)`
+      `color-mix(in srgb, ${rgbTheme.clipHeaderBackgroundColor} 87%, transparent)`
     );
   });
 

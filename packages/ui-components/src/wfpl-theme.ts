@@ -219,7 +219,7 @@ export const defaultTheme: WaveformTheme = {
   selectionColor: 'rgba(255, 105, 180, 0.7)', // hot pink - high contrast on light backgrounds
   loopRegionColor: 'rgba(59, 130, 246, 0.3)', // Blue - distinct from pink selection
   loopMarkerColor: '#3b82f6', // Blue marker triangles
-  clipHeaderBackgroundColor: 'rgba(0, 0, 0, 0.1)',
+  clipHeaderBackgroundColor: '#f5f5f5', // Opaque: the header can sit over the dark piano roll
   clipHeaderBorderColor: 'rgba(0, 0, 0, 0.2)',
   clipHeaderTextColor: '#333',
   clipHeaderFontFamily: 'inherit',

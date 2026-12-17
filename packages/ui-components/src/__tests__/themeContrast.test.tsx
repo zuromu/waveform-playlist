@@ -45,6 +45,23 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
+/**
+ * `#rrggbb` of `foreground` drawn over the opaque `background`: a hex colour as
+ * it is, an `rgba(r, g, b, a)` blended channel by channel.
+ */
+function over(foreground: string, background: string): string {
+  if (foreground.startsWith('#')) return foreground;
+  const [r, g, b, a = 1] = (foreground.match(/[\d.]+/g) ?? []).map(Number);
+  const behind = channels(background);
+  return (
+    '#' +
+    [r, g, b]
+      .map((value, at) => Math.round(value * a + behind[at] * (1 - a)))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
 const THEMES: Array<[string, WaveformTheme]> = [
   ['default', defaultTheme],
   ['dark', darkTheme],
@@ -82,6 +99,25 @@ describe.each(THEMES)('the %s theme', (_name, theme) => {
     ]) {
       expect(contrast(theme.sliderThumbColor, next), next).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('clip header text is 4.5:1 on the header, over the track and over the piano roll', () => {
+    for (const behind of [
+      theme.backgroundColor,
+      theme.selectedTrackBackground,
+      theme.pianoRollBackgroundColor,
+    ]) {
+      expect(
+        contrast(theme.clipHeaderTextColor, over(theme.clipHeaderBackgroundColor, behind)),
+        behind
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('selected clip header text is 4.5:1 on the selected header', () => {
+    expect(
+      contrast(theme.clipHeaderTextColor, theme.selectedClipHeaderBackgroundColor)
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 

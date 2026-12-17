@@ -1032,3 +1032,61 @@ describe('a <daw-clip> the page removes after a move to another track is gone fo
     }
   });
 });
+
+// #992: a page reorder the observer cannot see (it is off while the editor is
+// detached, or its records were dropped by the disconnect) is still a request:
+// on reconnect the arrangement follows the DOM order.
+describe('<daw-editor> a reorder made while detached is applied at reconnect (#992)', () => {
+  async function pageEditor() {
+    const editor = document.createElement('daw-editor') as any;
+    editor.adapter = makeFakeAdapter().adapter;
+    editor.innerHTML =
+      '<daw-track name="A" kind="midi"></daw-track>' +
+      '<daw-track name="B" kind="midi"></daw-track>' +
+      '<daw-track name="C" kind="midi"></daw-track>';
+    document.body.appendChild(editor);
+    await vi.waitFor(() => expect(editor._arrangement.getTracks()).toHaveLength(3));
+    await editor.updateComplete;
+    return editor;
+  }
+  const names = (editor: any) => editor._arrangement.getTracks().map((t: any) => t.name);
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  afterEach(() => {
+    document.querySelectorAll('daw-editor').forEach((e) => e.remove());
+  });
+
+  it('a move made while the editor is out of the page', async () => {
+    const editor = await pageEditor();
+    const [a, , c] = [...editor.querySelectorAll('daw-track')];
+    editor.remove();
+    editor.insertBefore(c, a); // the observer is off
+    document.body.appendChild(editor);
+    await flush();
+    expect(names(editor)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('a move made in the same task as the reparent, its records not delivered', async () => {
+    const editor = await pageEditor();
+    const [a, , c] = [...editor.querySelectorAll('daw-track')];
+    editor.insertBefore(c, a);
+    editor.remove(); // same task: the observer callback has not run
+    document.body.appendChild(editor);
+    await flush();
+    expect(names(editor)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('an Undo made while detached is kept, not read as a page move', async () => {
+    const editor = await pageEditor();
+    const [a, , c] = [...editor.querySelectorAll('daw-track')];
+    editor.insertBefore(c, a); // connected: the observer applies it, one undo step
+    await flush();
+    expect(names(editor)).toEqual(['C', 'A', 'B']);
+    editor.undo(); // the arrangement goes back; the DOM stays C, A, B
+    expect(names(editor)).toEqual(['A', 'B', 'C']);
+    editor.remove();
+    document.body.appendChild(editor);
+    await flush();
+    expect(names(editor)).toEqual(['A', 'B', 'C']);
+  });
+});

@@ -1524,6 +1524,10 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
   private _minSamplesPerPixel = 0;
   private _trackElements = new Map<string, DawTrackElement>();
   private _childObserver: MutationObserver | null = null;
+  /** Records the observer had not delivered when the editor disconnected (#992). */
+  private _undeliveredChildMutations: MutationRecord[] = [];
+  /** The DOM order of the entered tracks at the last disconnect (#992). */
+  private _domTrackOrderAtDisconnect: string[] | null = null;
   private _audioResume = new AudioResumeController(this);
   @property({ attribute: 'eager-resume' })
   eagerResume?: string;
@@ -2555,82 +2559,13 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
     // one batch, and still inside the editor when the batch is handled, is a
     // MOVE (insertBefore fires remove+insert) — treated as a reorder, never a
     // teardown (#612). One moved and then removed or moved out is a removal (#991).
-    this._childObserver = new MutationObserver((mutations) => {
-      // A child added or removed: the slot assignment is redone (#484), and
-      // a <daw-track> on its way holds the first ready back (#1203).
-      if (mutations.some((m) => m.target === this)) this.requestUpdate();
-      this._syncWaitingHold();
-      const removedTracks = new Map<string, DawTrackElement>();
-      const removedClips = new Set<DawClipElement>();
-      // The clips that left inside a removed <daw-track>, by its id.
-      const clipsOfRemoved = new Map<string, DawClipElement[]>();
-      const addedTrackIds = new Set<string>();
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          if (!(node instanceof HTMLElement)) continue;
-          if (node.tagName === 'DAW-TRACK') {
-            addedTrackIds.add((node as DawTrackElement).trackId);
-          }
-          node.querySelectorAll?.('daw-track').forEach((t) => {
-            addedTrackIds.add((t as DawTrackElement).trackId);
-          });
-        }
-        for (const node of mutation.removedNodes) {
-          if (!(node instanceof HTMLElement)) continue;
-          if (node.tagName === 'DAW-TRACK') {
-            removedTracks.set((node as DawTrackElement).trackId, node as DawTrackElement);
-          } else if (node.tagName === 'DAW-CLIP') {
-            removedClips.add(node as DawClipElement);
-          }
-          node.querySelectorAll?.('daw-track').forEach((t) => {
-            removedTracks.set((t as DawTrackElement).trackId, t as DawTrackElement);
-          });
-          node.querySelectorAll?.('daw-clip').forEach((c) => {
-            removedClips.add(c as DawClipElement);
-          });
-          for (const t of node.tagName === 'DAW-TRACK'
-            ? [node]
-            : [...(node.querySelectorAll?.('daw-track') ?? [])]) {
-            clipsOfRemoved.set((t as DawTrackElement).trackId, [
-              ...t.querySelectorAll('daw-clip'),
-            ] as DawClipElement[]);
-          }
-        }
-      }
-      const movedTrackIds = new Set<string>();
-      for (const [trackId, trackEl] of removedTracks) {
-        // Added and removed in one batch is a move only if the element is
-        // still in the editor: one moved and then removed has left (#991).
-        if (addedTrackIds.has(trackId) && trackEl.isConnected && this.contains(trackEl)) {
-          movedTrackIds.add(trackId); // move, not removal
-          // A removeTrack() mark the page undid by putting it back: read and gone.
-          this._editRemovals.delete(trackEl);
-          continue;
-        }
-        this._removeLeftTrack(trackId, trackEl, clipsOfRemoved.get(trackId) ?? [], removedClips);
-      }
-      // A <daw-track> no record names: taken out of a removed wrapper before
-      // this callback, which looks inside the wrapper only now (#991). After
-      // a batch every registered element is inside the editor.
-      for (const [trackId, trackEl] of [...this._trackElements]) {
-        if (this.contains(trackEl)) continue;
-        const clips = [...trackEl.querySelectorAll('daw-clip')] as DawClipElement[];
-        this._removeLeftTrack(trackId, trackEl, clips, removedClips);
-      }
-      for (const clip of removedClips) {
-        // A clip that moved with its track, or into another track of this
-        // editor (its connected event moves it, #848), is still here. One
-        // moved out of the editor goes.
-        if (clip.isConnected && this.contains(clip)) {
-          // Put back or moved: a removeClip() mark on it is read and gone.
-          this._takeClipEditRemoval(clip);
-          continue;
-        }
-        this._onClipRemovedFromDom(clip, this._takeClipEditRemoval(clip));
-      }
-      if (movedTrackIds.size > 0) this._placeMovedTracks(movedTrackIds);
-    });
+    this._childObserver = new MutationObserver((mutations) => this._onChildMutations(mutations));
     this._childObserver.observe(this, { childList: true, subtree: true });
+    // The page's last moves and removals, made before a disconnect dropped
+    // their records: read now, as the observer would have read them (#992).
+    const undelivered = this._undeliveredChildMutations;
+    this._undeliveredChildMutations = [];
+    if (undelivered.length > 0) this._onChildMutations(undelivered);
     // A <daw-track> the page removed while the editor was detached (the
     // observer was off): its track goes now, as the observer would have done
     // (#917; `_trackElements` is kept across a disconnect).
@@ -2672,6 +2607,7 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
     }
     // The children already here, once those the page removed are gone (#981).
     this._registerPresentChildren();
+    this._reconcileTrackOrder();
     if (this._externalAdapter && !this._engine) this._buildEngineReporting();
   }
   /**
@@ -2694,6 +2630,86 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
       else console.error(error);
     }
   }
+  /**
+   * One batch of child mutations: a page move is a reorder request, a page
+   * removal a teardown (#612, #991).
+   */
+  private _onChildMutations(mutations: MutationRecord[]): void {
+    // A child added or removed: the slot assignment is redone (#484), and
+    // a <daw-track> on its way holds the first ready back (#1203).
+    if (mutations.some((m) => m.target === this)) this.requestUpdate();
+    this._syncWaitingHold();
+    const removedTracks = new Map<string, DawTrackElement>();
+    const removedClips = new Set<DawClipElement>();
+    // The clips that left inside a removed <daw-track>, by its id.
+    const clipsOfRemoved = new Map<string, DawClipElement[]>();
+    const addedTrackIds = new Set<string>();
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (!(node instanceof HTMLElement)) continue;
+        if (node.tagName === 'DAW-TRACK') {
+          addedTrackIds.add((node as DawTrackElement).trackId);
+        }
+        node.querySelectorAll?.('daw-track').forEach((t) => {
+          addedTrackIds.add((t as DawTrackElement).trackId);
+        });
+      }
+      for (const node of mutation.removedNodes) {
+        if (!(node instanceof HTMLElement)) continue;
+        if (node.tagName === 'DAW-TRACK') {
+          removedTracks.set((node as DawTrackElement).trackId, node as DawTrackElement);
+        } else if (node.tagName === 'DAW-CLIP') {
+          removedClips.add(node as DawClipElement);
+        }
+        node.querySelectorAll?.('daw-track').forEach((t) => {
+          removedTracks.set((t as DawTrackElement).trackId, t as DawTrackElement);
+        });
+        node.querySelectorAll?.('daw-clip').forEach((c) => {
+          removedClips.add(c as DawClipElement);
+        });
+        for (const t of node.tagName === 'DAW-TRACK'
+          ? [node]
+          : [...(node.querySelectorAll?.('daw-track') ?? [])]) {
+          clipsOfRemoved.set((t as DawTrackElement).trackId, [
+            ...t.querySelectorAll('daw-clip'),
+          ] as DawClipElement[]);
+        }
+      }
+    }
+    const movedTrackIds = new Set<string>();
+    for (const [trackId, trackEl] of removedTracks) {
+      // Added and removed in one batch is a move only if the element is
+      // still in the editor: one moved and then removed has left (#991).
+      if (addedTrackIds.has(trackId) && trackEl.isConnected && this.contains(trackEl)) {
+        movedTrackIds.add(trackId); // move, not removal
+        // A removeTrack() mark the page undid by putting it back: read and gone.
+        this._editRemovals.delete(trackEl);
+        continue;
+      }
+      this._removeLeftTrack(trackId, trackEl, clipsOfRemoved.get(trackId) ?? [], removedClips);
+    }
+    // A <daw-track> no record names: taken out of a removed wrapper before
+    // this callback, which looks inside the wrapper only now (#991). After
+    // a batch every registered element is inside the editor.
+    for (const [trackId, trackEl] of [...this._trackElements]) {
+      if (this.contains(trackEl)) continue;
+      const clips = [...trackEl.querySelectorAll('daw-clip')] as DawClipElement[];
+      this._removeLeftTrack(trackId, trackEl, clips, removedClips);
+    }
+    for (const clip of removedClips) {
+      // A clip that moved with its track, or into another track of this
+      // editor (its connected event moves it, #848), is still here. One
+      // moved out of the editor goes.
+      if (clip.isConnected && this.contains(clip)) {
+        // Put back or moved: a removeClip() mark on it is read and gone.
+        this._takeClipEditRemoval(clip);
+        continue;
+      }
+      this._onClipRemovedFromDom(clip, this._takeClipEditRemoval(clip));
+    }
+    if (movedTrackIds.size > 0) this._placeMovedTracks(movedTrackIds);
+  }
+
   disconnectedCallback() {
     super.disconnectedCallback();
     // A removed editor does not follow its arrangement: a handed-in one would
@@ -2736,6 +2752,10 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
     // Those tracks are gone: no delivery says so.
     this._clearSelectionIfUnlisted();
     this._notifyTrackControls();
+    // Records not yet delivered are read at the next connect (#992): a move
+    // made in the same task as the reparent is a request too.
+    this._undeliveredChildMutations.push(...(this._childObserver?.takeRecords() ?? []));
+    this._domTrackOrderAtDisconnect = this._domTrackOrder();
     this._childObserver?.disconnect();
     this._childObserver = null;
     // `_trackElements` is kept (#917): the build on a fresh adapter can run
@@ -2976,6 +2996,43 @@ export class DawEditorElement extends LitElement implements MidiLoaderHost, Trac
       if (el instanceof annotationTrack)
         this._annotations.handleTrackConnected(el as DawAnnotationTrackElement);
     }
+  }
+  /**
+   * The page's order of its entered `<daw-track>`s, put back on the arrangement
+   * at connect: a reorder made while the editor was detached (its observer was
+   * off) is a request too (#992), as one the observer sees is. A DOM order that
+   * did not change is left alone: an Undo while detached changes only the
+   * arrangement, and must not read as a page move.
+   */
+  private _reconcileTrackOrder(): void {
+    const previous = this._domTrackOrderAtDisconnect;
+    this._domTrackOrderAtDisconnect = null;
+    const domIds = this._domTrackOrder();
+    if (
+      previous &&
+      domIds.every((id, i) => previous[i] === id) &&
+      previous.length === domIds.length
+    )
+      return;
+    if (domIds.length < 2) return;
+    const arrangementIds = this._arrangement
+      .getTracks()
+      .map((t) => t.id)
+      .filter((id) => domIds.includes(id));
+    if (domIds.every((id, i) => arrangementIds[i] === id)) return;
+    this._placeMovedTracks(new Set(domIds));
+  }
+  /** The entered tracks' ids in DOM order, one per track (#992). */
+  private _domTrackOrder(): string[] {
+    const ids: string[] = [];
+    for (const el of this.querySelectorAll('daw-track')) {
+      const id = (el as DawTrackElement).trackId;
+      if (typeof id !== 'string' || ids.includes(id)) continue;
+      // Only the editor's element for the track counts (one left elsewhere is not its row).
+      if (this._trackElements.get(id) !== el || !this._isEntered(id)) continue;
+      ids.push(id);
+    }
+    return ids;
   }
   /** A `<daw-track>` is here: from its connected event or found on connect. */
   private _registerTrackElement(trackId: string, trackEl: DawTrackElement): void {

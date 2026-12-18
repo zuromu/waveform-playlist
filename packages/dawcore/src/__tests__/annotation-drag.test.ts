@@ -14,7 +14,7 @@ function makeHost() {
     effectiveSampleRate: 48000,
     _renderSpp: 480, // 100px per second — round numbers for assertions
     samplesPerPixel: 480,
-    seekTo: vi.fn(),
+    _playAnnotation: vi.fn().mockResolvedValue(undefined),
     scaleMode: 'temporal' as 'temporal' | 'beats',
     ticksPerPixel: 10,
     snapTo: 'off' as SnapTo,
@@ -229,12 +229,15 @@ describe('AnnotationDragHandler', () => {
     expect(onBox.live()).toBe(0);
   });
 
-  it('box click (under drag threshold) selects and seeks', () => {
+  it('box click (under drag threshold) selects and plays the annotation', () => {
     const box = lane.querySelector('.annotation-box') as HTMLElement;
     handler.onPointerDown(fakePointer(box, 150), track);
     handler._onPointerUp(fakePointer(box, 151)); // 1px — a click
     expect(track.activeAnnotationId).toBe('a');
-    expect(host.seekTo).toHaveBeenCalledWith(1); // annotation start
+    expect(host._playAnnotation).toHaveBeenCalledWith(
+      track,
+      expect.objectContaining({ id: 'a', start: 1 })
+    );
   });
 
   it('a press on a box focuses it, also on its edge (the default it prevents would not, #723)', () => {

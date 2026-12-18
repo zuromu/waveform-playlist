@@ -391,12 +391,13 @@ export class DawAnnotationListElement extends LitElement {
     this.requestUpdate();
   };
 
+  /** A row click selects the annotation and plays it, as React's list does
+   *  (#1272). */
   private _onRowClick(a: AnnotationData): void {
     const track = this.track;
     if (!track) return;
     track.activeAnnotationId = a.id;
-    const editor = track.closest('daw-editor') as { seekTo?: (t: number) => void } | null;
-    editor?.seekTo?.(a.start);
+    track.playActive();
   }
 
   /** Formats a row's times span per `timeDisplay`. `'bars'` resolves the

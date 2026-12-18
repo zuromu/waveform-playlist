@@ -22,7 +22,9 @@ export interface AnnotationDragHost {
   _renderSpp: number;
   /** The time ruler's zoom, for `'smart'` in time mode. */
   samplesPerPixel: number;
-  seekTo(time: number): void;
+  /** Plays an annotation when its box is clicked (#1272), as React does:
+   *  the editor's `_playAnnotation`, which honours the track's continuous play. */
+  _playAnnotation(track: DawAnnotationTrackElement, annotation: AnnotationData): Promise<void>;
   scaleMode: 'temporal' | 'beats';
   ticksPerPixel: number;
   snapTo: SnapTo;
@@ -108,7 +110,7 @@ function rekeyed(drag: DragState, renamed: ReadonlyMap<string, string>): DragSta
 
 /**
  * Pointer interaction for annotation lanes: boundary drag, box
- * click-to-select+seek, cancel-restores. Every move is one write to the
+ * click-to-select-and-play, cancel-restores. Every move is one write to the
  * track's store (#983): core boundary math over the store's current list,
  * merged into it by `mergeBoundaryEdges`, so a page's request during the
  * drag is kept and an annotation it added stops the edge (as in React).
@@ -347,11 +349,11 @@ export class AnnotationDragHandler {
     const drag = this._drag;
     if (!drag || e.pointerId !== drag.pointerId) return;
     if (!drag.moved && drag.edge === null) {
-      // Click: select + seek to the annotation start.
+      // Click: select and play the annotation, as React's box click does (#1272).
       const data = drag.track.annotations.find((a) => a.id === drag.annotationId);
       if (data) {
         drag.track.activeAnnotationId = drag.annotationId;
-        this._host.seekTo(data.start);
+        void this._host._playAnnotation(drag.track, data);
       }
     }
     this._teardown();
